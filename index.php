@@ -110,6 +110,31 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       flex-direction: column;
       justify-content: center;
     }
+    .password-field-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+    .password-field-wrap input[type="password"],
+    .password-field-wrap input[type="text"] {
+      padding-right: 4.2rem;
+    }
+    .toggle-password-btn {
+      position: absolute;
+      right: 0.55rem;
+      background: transparent;
+      border: none;
+      color: #1d4ed8;
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+      padding: 0.25rem 0.45rem;
+      border-radius: 6px;
+    }
+    .toggle-password-btn:hover {
+      background: #eff6ff;
+      color: #1e40af;
+    }
     @media (max-width: 780px) {
       .login-shell { grid-template-columns: 1fr; }
     }
@@ -118,7 +143,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <body class="login-page">
   <div class="vms-bg-layer" id="bgLayer"></div>
 
-  <!-- 3-Second Intro Video Before Login Form -->
+  <!-- Intro Video Before Login Form -->
   <div class="intro-overlay" id="introOverlay">
     <video id="entryIntroVideo" src="/assets/media/vms_entry_intro.mp4" autoplay muted playsinline></video>
     <div style="display:flex; gap:10px;">
@@ -153,7 +178,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         </div>
         <div class="form-group">
           <label for="password">Password</label>
-          <input type="password" id="password" name="password" placeholder="Enter your password" required>
+          <div class="password-field-wrap">
+            <input type="password" id="password" name="password" placeholder="Enter your password" required>
+            <button type="button"
+                    id="togglePasswordBtn"
+                    class="toggle-password-btn"
+                    aria-label="Show password"
+                    aria-pressed="false">
+              Show
+            </button>
+          </div>
         </div>
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:18px; font-size:13px;">
           <a href="/forgot_password.php" style="color:#1d4ed8; text-decoration:none; font-weight:600;">Forgot Password?</a>
@@ -171,6 +205,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       const skipBtn = document.getElementById("skipIntroBtn");
       const replayBtn = document.getElementById("replayIntroBtn");
       const bgLayer = document.getElementById("bgLayer");
+      const passwordInput = document.getElementById("password");
+      const togglePasswordBtn = document.getElementById("togglePasswordBtn");
+
+      if (passwordInput && togglePasswordBtn) {
+        togglePasswordBtn.addEventListener("click", () => {
+          const isHidden = passwordInput.type === "password";
+          passwordInput.type = isHidden ? "text" : "password";
+          togglePasswordBtn.textContent = isHidden ? "Hide" : "Show";
+          togglePasswordBtn.setAttribute("aria-label", isHidden ? "Hide password" : "Show password");
+          togglePasswordBtn.setAttribute("aria-pressed", isHidden ? "true" : "false");
+          passwordInput.focus();
+        });
+      }
 
       function finishIntro() {
         if (!overlay) return;
@@ -180,7 +227,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
       if (video) {
         video.addEventListener("ended", finishIntro);
-        // Safety cap at 10s in case video metadata is longer
         setTimeout(finishIntro, 10000);
       } else {
         finishIntro();
