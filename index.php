@@ -77,6 +77,31 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             </form>
         </div>
     </div>
+    <!-- Interactive Quick-Fill Role Chips for Fast Testing & Viva Demos -->
+<div style="margin-top: 20px; padding-top: 16px; border-top: 1px solid #E2E8F0;">
+  <div style="font-size: 12px; font-weight: 700; color: #64748B; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.4px;">
+    Quick Demo Autofill
+  </div>
+  <div style="display: flex; flex-wrap: wrap; gap: 8px;">
+    <button type="button" class="btn btn-outline btn-sm" onclick="quickFillLogin('admin@vms.local')">Admin</button>
+    <button type="button" class="btn btn-outline btn-sm" onclick="quickFillLogin('security@vms.local')">Security</button>
+    <button type="button" class="btn btn-outline btn-sm" onclick="quickFillLogin('host@vms.local')">Host</button>
+  </div>
+</div>
+
+<script>
+  function quickFillLogin(demoEmail) {
+    const emailInput = document.getElementById('email');
+    const pwdInput = document.getElementById('password');
+    if (emailInput) {
+      emailInput.value = demoEmail;
+      emailInput.focus();
+    }
+    if (pwdInput && !pwdInput.value) {
+      pwdInput.placeholder = 'Enter password for ' + demoEmail;
+    }
+  }
+</script>
 
     <script>
         const passwordInput = document.getElementById("password");
