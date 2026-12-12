@@ -157,7 +157,7 @@ renderPageStart('Gate & Approvals');
     background: #ffffff;
     border-radius: 14px;
     padding: 1.5rem;
-    max-width: 360px;
+    max-width: 380px;
     width: 100%;
     text-align: center;
     box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
@@ -168,11 +168,10 @@ renderPageStart('Gate & Approvals');
   <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.75rem; margin-bottom:0.75rem;">
     <div>
       <h2 style="font-size:1.18rem; margin:0 0 0.2rem;">Gate &amp; Approvals</h2>
-      <p style="color:var(--muted); font-size:0.88rem; margin:0;">Filter by visit status, generate QR passes, approve/check in visitors, or blacklist/delete records.</p>
+      <p style="color:var(--muted); font-size:0.88rem; margin:0;">Filter by visit status, generate or print QR passes, approve/check in visitors, or blacklist/delete records.</p>
     </div>
   </div>
 
-  <!-- Status Filter Bar -->
   <div class="filter-bar">
     <?php
       $filterLabels = [
@@ -279,23 +278,31 @@ renderPageStart('Gate & Approvals');
   </div>
 </div>
 
-<!-- QR Pass Modal -->
+<!-- QR Pass Modal with Print Button -->
 <div class="qr-modal-backdrop" id="qrModal">
   <div class="qr-modal-card">
     <h3 id="qrModalTitle" style="margin:0 0 0.25rem; font-size:1.1rem;">Visitor QR Pass</h3>
     <p id="qrModalMeta" style="color:var(--muted); font-size:0.84rem; margin:0 0 1rem;"></p>
-    <div id="qrCodeBox" style="display:flex; justify-content:center; align-items:center; min-height:190px; margin-bottom:1rem;"></div>
-    <button type="button" class="btn btn-sm btn-dark" onclick="closeVisitorQr()">Close</button>
+    <div id="qrCodeBox" style="display:flex; justify-content:center; align-items:center; min-height:190px; margin-bottom:1.1rem;"></div>
+    <div style="display:flex; justify-content:center; gap:0.5rem;">
+      <button type="button" class="btn btn-sm" onclick="printVisitorQr()">Print QR Pass</button>
+      <button type="button" class="btn btn-sm btn-dark" onclick="closeVisitorQr()">Close</button>
+    </div>
   </div>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
 <script>
+  let currentQrTitle = "";
+  let currentQrMeta = "";
+
   function openVisitorQr(visitId, visitorName, status) {
     const modal = document.getElementById("qrModal");
     const box = document.getElementById("qrCodeBox");
-    document.getElementById("qrModalTitle").textContent = `${visitorName} (Visit #${visitId})`;
-    document.getElementById("qrModalMeta").textContent = `Status: ${status.replace("_", " ")} | Scan ID: ${visitId}`;
+    currentQrTitle = `${visitorName} (Visit #${visitId})`;
+    currentQrMeta = `Status: ${status.replace("_", " ")} | Scan ID: ${visitId}`;
+    document.getElementById("qrModalTitle").textContent = currentQrTitle;
+    document.getElementById("qrModalMeta").textContent = currentQrMeta;
     box.innerHTML = "";
     if (window.QRCode) {
       new QRCode(box, {
@@ -307,6 +314,40 @@ renderPageStart('Gate & Approvals');
       box.innerHTML = `<strong>Visit ID: ${visitId}</strong>`;
     }
     modal.classList.add("open");
+  }
+
+  function printVisitorQr() {
+    const box = document.getElementById("qrCodeBox");
+    const img = box.querySelector("img");
+    const canvas = box.querySelector("canvas");
+    const qrSrc = img ? img.src : (canvas ? canvas.toDataURL("image/png") : "");
+
+    const win = window.open("", "_blank", "width=420,height=520");
+    if (!win) return;
+    win.document.write(`
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <title>Visitor QR Pass</title>
+        <style>
+          body { font-family: Arial, sans-serif; text-align: center; padding: 28px; color: #0f172a; }
+          .pass { border: 2px dashed #1e3a8a; border-radius: 12px; padding: 24px; max-width: 300px; margin: 0 auto; }
+          h2 { margin: 0 0 6px; font-size: 18px; }
+          p { margin: 0 0 16px; font-size: 13px; color: #475569; }
+          img { width: 180px; height: 180px; }
+        </style>
+      </head>
+      <body>
+        <div class="pass">
+          <h2>${currentQrTitle}</h2>
+          <p>${currentQrMeta}</p>
+          ${qrSrc ? `<img src="${qrSrc}" alt="Visitor QR Code">` : ""}
+        </div>
+        <script>window.onload = function(){ window.print(); window.close(); };<\/script>
+      </body>
+      </html>
+    `);
+    win.document.close();
   }
 
   function closeVisitorQr() {

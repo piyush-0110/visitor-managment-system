@@ -180,8 +180,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
       if (video) {
         video.addEventListener("ended", finishIntro);
-        // Safety cap at 3.2s in case video metadata is longer
-        setTimeout(finishIntro, 3200);
+        // Safety cap at 10s in case video metadata is longer
+        setTimeout(finishIntro, 10000);
       } else {
         finishIntro();
       }
