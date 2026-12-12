@@ -227,7 +227,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
       if (video) {
         video.addEventListener("ended", finishIntro);
-        setTimeout(finishIntro, 10000);
+        setTimeout(finishIntro, 7000);
       } else {
         finishIntro();
       }
