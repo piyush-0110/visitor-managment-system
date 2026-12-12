@@ -6,11 +6,11 @@ requireLogin();
 
 $countryRules = [
     '+91'  => ['label' => '+91 (India)',          'digits' => 10, 'sample' => '9876543210'],
+    '+974' => ['label' => '+974 (Qatar)',         'digits' => 8,  'sample' => '33123456'],
     '+1'   => ['label' => '+1 (USA / Canada)',    'digits' => 10, 'sample' => '4155550198'],
     '+44'  => ['label' => '+44 (United Kingdom)', 'digits' => 10, 'sample' => '7911123456'],
     '+971' => ['label' => '+971 (UAE)',           'digits' => 9,  'sample' => '501234567'],
     '+966' => ['label' => '+966 (Saudi Arabia)',  'digits' => 9,  'sample' => '512345678'],
-    '+974' => ['label' => '+974 (Qatar)',         'digits' => 8,  'sample' => '33123456'],
     '+965' => ['label' => '+965 (Kuwait)',        'digits' => 8,  'sample' => '51234567'],
     '+968' => ['label' => '+968 (Oman)',          'digits' => 8,  'sample' => '92123456'],
     '+973' => ['label' => '+973 (Bahrain)',       'digits' => 8,  'sample' => '36123456'],
@@ -80,22 +80,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $isOtherHost    = ($hostSelection === 'other');
     $hostId         = $isOtherHost ? null : (int)$hostSelection;
     $validHost      = $isOtherHost ? ($customHostName !== '') : ($hostId > 0);
-    $expectedDigits = $countryRules[$countryCode]['digits'] ?? 10;
+    $expectedDigits = isset($countryRules[$countryCode]) ? (int)$countryRules[$countryCode]['digits'] : 10;
 
-    // Trim accidental leading country code if pasted along with local number
+    // Strip leading country dialing code if the user pasted full international digits
     $bareCode = ltrim($countryCode, '+');
     if (strlen($rawPhone) > $expectedDigits && str_starts_with($rawPhone, $bareCode)) {
         $rawPhone = substr($rawPhone, strlen($bareCode));
     }
 
-    if (!isset($countryRules[$countryCode]) || strlen($rawPhone) !== $expectedDigits) {
-        $error = "Invalid phone number: {$countryRules[$countryCode]['label']} requires strictly {$expectedDigits} numeric digits (entered " . strlen($rawPhone) . ").";
+    if (!isset($countryRules[$countryCode])) {
+        $error = "Please select a valid country code.";
+    } elseif (strlen($rawPhone) !== $expectedDigits) {
+        $error = "Invalid mobile number: {$countryRules[$countryCode]['label']} requires strictly {$expectedDigits} digits (you entered " . strlen($rawPhone) . ").";
     } elseif (!$validOrg) {
         $error = "Please enter a custom organization name when 'Other' is selected.";
     } elseif ($name && $validHost && $purpose) {
         $phone = $countryCode . ' ' . $rawPhone;
 
-        // Check blacklist against both formatted ("+974 33123456") and raw digits ("33123456")
+        // Check blacklist/existing visitor against formatted ("+974 33123456") and raw ("33123456") numbers
         $stmt = $pdo->prepare("SELECT visitor_id, is_blacklisted FROM visitors WHERE phone = ? OR phone = ?");
         $stmt->execute([$phone, $rawPhone]);
         $existing = $stmt->fetch();
@@ -229,7 +231,7 @@ renderPageStart('Register Visitor');
         </div>
     <?php endif; ?>
 
-    <form id="visitorForm" method="POST" action="">
+    <form id="visitorForm" method="POST" action="" novalidate>
         <div class="vms-reg-grid">
             <div class="form-group">
                 <label for="name">Full Name *</label>
@@ -239,10 +241,10 @@ renderPageStart('Register Visitor');
             <div class="form-group">
                 <label for="phone">Phone Number *</label>
                 <div class="vms-phone-row">
-                    <select id="reg_country_code" name="country_code" style="width: 175px; flex-shrink: 0;">
+                    <select id="reg_country_code" name="country_code" style="width: 185px; flex-shrink: 0;">
                         <?php foreach ($countryRules as $code => $meta): ?>
                             <option value="<?= htmlspecialchars($code) ?>"
-                                    data-digits="<?= $meta['digits'] ?>"
+                                    data-digits="<?= (int)$meta['digits'] ?>"
                                     data-sample="<?= htmlspecialchars($meta['sample']) ?>"
                                     <?= $code === '+91' ? 'selected' : '' ?>>
                                 <?= htmlspecialchars($meta['label']) ?>
@@ -250,12 +252,12 @@ renderPageStart('Register Visitor');
                         <?php endforeach; ?>
                     </select>
                     <input type="tel" id="phone" name="phone" inputmode="numeric"
-                           maxlength="10" minlength="10" pattern="[0-9]{10}"
-                           placeholder="e.g., 9876543210" required
+                           autocomplete="tel-national"
+                           placeholder="e.g., 9876543210 (10 digits)" required
                            style="flex: 1;">
                 </div>
                 <div class="vms-phone-meta">
-                    <small id="reg_phone_hint" style="color: var(--muted);">Requires strictly 10 digits for +91</small>
+                    <small id="reg_phone_hint" style="color: var(--muted);">Requires strictly 10 digits for +91 (India)</small>
                     <span id="reg_digit_counter" class="vms-digit-pill">0 / 10 digits</span>
                 </div>
             </div>
@@ -309,8 +311,8 @@ renderPageStart('Register Visitor');
     </form>
 </div>
 
-<script src="/assets/js/validation.js"></script>
 <script>
+(function () {
     const hostSelect = document.getElementById("host_id");
     const customHostGroup = document.getElementById("customHostGroup");
     const customHostInput = document.getElementById("custom_host_name");
@@ -347,29 +349,75 @@ renderPageStart('Register Visitor');
     const regPhoneInput    = document.getElementById("phone");
     const regPhoneHint     = document.getElementById("reg_phone_hint");
     const regDigitCounter  = document.getElementById("reg_digit_counter");
+    const visitorForm      = document.getElementById("visitorForm");
 
-    function syncPhoneInputToCountry() {
+    function getCountryDigitRule() {
         const opt = regCountrySelect.options[regCountrySelect.selectedIndex];
-        const digits = parseInt(opt.getAttribute("data-digits") || "10", 10);
-        const sample = opt.getAttribute("data-sample") || "";
-
-        regPhoneInput.maxLength = digits;
-        regPhoneInput.minLength = digits;
-        regPhoneInput.pattern = `[0-9]{${digits}}`;
-        regPhoneInput.placeholder = sample ? `e.g., ${sample} (${digits} digits)` : `${digits}-digit number`;
-
-        const cleaned = regPhoneInput.value.replace(/[^0-9]/g, "").slice(0, digits);
-        regPhoneInput.value = cleaned;
-
-        regPhoneHint.textContent = `Requires strictly ${digits} digits for ${regCountrySelect.value}`;
-        regDigitCounter.textContent = `${cleaned.length} / ${digits} digits`;
-        regDigitCounter.style.background = (cleaned.length === digits) ? "#dcfce7" : "#eff6ff";
-        regDigitCounter.style.color = (cleaned.length === digits) ? "#15803d" : "#1d4ed8";
+        const code = regCountrySelect.value;
+        const label = opt ? opt.textContent.trim() : code;
+        // Explicit fallback guard: +974 = 8 digits, +91 = 10 digits
+        const rawAttr = opt ? opt.getAttribute("data-digits") : null;
+        const parsed = rawAttr ? parseInt(rawAttr, 10) : NaN;
+        const digits = Number.isFinite(parsed) && parsed > 0
+            ? parsed
+            : (code === "+974" ? 8 : 10);
+        const sample = opt ? (opt.getAttribute("data-sample") || "") : "";
+        return { code, label, digits, sample };
     }
 
-    regCountrySelect.addEventListener("change", syncPhoneInputToCountry);
-    regPhoneInput.addEventListener("input", syncPhoneInputToCountry);
-    syncPhoneInputToCountry();
+    function syncPhoneInputToCountry(showMismatchWarning = false) {
+        const rule = getCountryDigitRule();
+        regPhoneInput.maxLength = rule.digits;
+        regPhoneInput.minLength = rule.digits;
+        regPhoneInput.setAttribute("maxlength", String(rule.digits));
+        regPhoneInput.setAttribute("minlength", String(rule.digits));
+        regPhoneInput.setAttribute("pattern", `[0-9]{${rule.digits}}`);
+        regPhoneInput.placeholder = rule.sample
+            ? `e.g., ${rule.sample} (${rule.digits} digits)`
+            : `${rule.digits}-digit number`;
+
+        const cleaned = regPhoneInput.value.replace(/[^0-9]/g, "").slice(0, rule.digits);
+        if (regPhoneInput.value !== cleaned) {
+            regPhoneInput.value = cleaned;
+        }
+
+        const isExact = (cleaned.length === rule.digits);
+        regDigitCounter.textContent = `${cleaned.length} / ${rule.digits} digits`;
+        regDigitCounter.style.background = isExact ? "#dcfce7" : "#eff6ff";
+        regDigitCounter.style.color = isExact ? "#15803d" : "#1d4ed8";
+
+        if (showMismatchWarning && !isExact) {
+            regPhoneHint.textContent = `${rule.label} requires strictly ${rule.digits} digits (currently ${cleaned.length}).`;
+            regPhoneHint.style.color = "#b91c1c";
+        } else {
+            regPhoneHint.textContent = `Requires strictly ${rule.digits} digits for ${rule.label}`;
+            regPhoneHint.style.color = isExact ? "#15803d" : "var(--muted)";
+        }
+        return isExact;
+    }
+
+    regCountrySelect.addEventListener("change", () => syncPhoneInputToCountry(false));
+    regPhoneInput.addEventListener("input", () => syncPhoneInputToCountry(false));
+    regPhoneInput.addEventListener("paste", () => setTimeout(() => syncPhoneInputToCountry(false), 0));
+
+    if (visitorForm) {
+        visitorForm.addEventListener("submit", (e) => {
+            const phoneOk = syncPhoneInputToCountry(true);
+            if (!phoneOk) {
+                e.preventDefault();
+                e.stopImmediatePropagation();
+                regPhoneInput.focus();
+                return;
+            }
+            if (!visitorForm.checkValidity()) {
+                e.preventDefault();
+                visitorForm.reportValidity();
+            }
+        }, true);
+    }
+
+    syncPhoneInputToCountry(false);
+})();
 </script>
 
 <?php renderPageEnd(); ?>
