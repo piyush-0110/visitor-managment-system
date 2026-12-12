@@ -70,7 +70,29 @@ renderPageStart('Appointments');
 ?>
 <div class="vms-bg-layer vms-bg-layer--light"></div>
 
-<div class="card" style="max-width:860px; margin:0 auto 1.5rem; border-radius:14px;">
+<style>
+  .appt-phone-field .vms-phone-control {
+    display: flex;
+    gap: 0.45rem;
+    align-items: stretch;
+    width: 100%;
+  }
+  .appt-phone-field .vms-code-select {
+    flex: 0 0 132px;
+    width: 132px;
+    min-width: 112px;
+    padding-left: 0.5rem;
+    padding-right: 0.4rem;
+    font-size: 0.85rem;
+  }
+  .appt-phone-field .vms-phone-control input[type="tel"] {
+    flex: 1 1 auto;
+    min-width: 0;
+    width: 100%;
+  }
+</style>
+
+<div class="card" style="max-width:900px; margin:0 auto 1.5rem; border-radius:14px;">
   <img src="/assets/media/vms_lobby_art.png" alt="Appointment check-in reception" class="vms-banner-img">
   <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem; margin-bottom:1rem;">
     <div>
@@ -86,12 +108,12 @@ renderPageStart('Appointments');
   <?php if ($message): ?><div class="alert-success"><?= htmlspecialchars($message) ?></div><?php endif; ?>
 
   <form method="POST" action="">
-    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(230px, 1fr)); gap:1rem;">
+    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(250px, 1fr)); gap:1rem;">
       <div class="form-group">
         <label for="appt_name">Visitor Name *</label>
         <input type="text" id="appt_name" name="name" required>
       </div>
-      <div class="form-group">
+      <div class="form-group appt-phone-field">
         <label for="appt_phone">Phone Number *</label>
         <?php renderPhoneControl('appt_country_code', 'appt_phone', $countryRules, '+91'); ?>
       </div>

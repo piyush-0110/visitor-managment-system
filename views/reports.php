@@ -4,9 +4,20 @@ require_once '../includes/auth.php';
 require_once '../includes/layout.php';
 requireLogin(['admin', 'security']);
 
-$totalVisits   = (int)$pdo->query("SELECT COUNT(*) FROM visits")->fetchColumn();
-$checkedInCnt  = (int)$pdo->query("SELECT COUNT(*) FROM visits WHERE status = 'checked_in'")->fetchColumn();
-$checkedOutCnt = (int)$pdo->query("SELECT COUNT(*) FROM visits WHERE status = 'checked_out'")->fetchColumn();
+$pdo->exec("
+    CREATE TABLE IF NOT EXISTS blacklist (
+        blacklist_id INT AUTO_INCREMENT PRIMARY KEY,
+        added_by INT NULL,
+        visitor_name VARCHAR(150) NULL,
+        phone VARCHAR(40) NOT NULL UNIQUE,
+        reason VARCHAR(255) NOT NULL,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    )
+");
+
+$totalVisits    = (int)$pdo->query("SELECT COUNT(*) FROM visits")->fetchColumn();
+$checkedInCnt   = (int)$pdo->query("SELECT COUNT(*) FROM visits WHERE status = 'checked_in'")->fetchColumn();
+$checkedOutCnt  = (int)$pdo->query("SELECT COUNT(*) FROM visits WHERE status = 'checked_out'")->fetchColumn();
 $blacklistedCnt = (int)$pdo->query("SELECT COUNT(*) FROM blacklist")->fetchColumn();
 
 renderPageStart('Python Reports');
@@ -27,7 +38,7 @@ renderPageStart('Python Reports');
 
 <div class="card" style="border-radius:14px;">
   <h3 style="font-size:1.08rem; margin:0 0 0.5rem;">Export Reports</h3>
-  <p style="color:var(--muted); font-size:0.88rem; margin-bottom:1.1rem;">Download formatted reports generated from your TiDB Cloud database.</p>
+  <p style="color:var(--muted); font-size:0.88rem; margin-bottom:1.1rem;">Download formatted reports generated from your database in IST.</p>
   <div style="display:flex; flex-wrap:wrap; gap:0.75rem;">
     <a href="/api/export_report.php?format=csv" class="btn">Download CSV Report</a>
     <a href="/api/export_report.php?format=pdf" class="btn btn-dark">Download PDF Report</a>
