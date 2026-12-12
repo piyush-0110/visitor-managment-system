@@ -2,129 +2,128 @@
 require_once '../config/db.php';
 require_once '../includes/auth.php';
 require_once '../includes/layout.php';
-requireLogin();
+requireLogin(['admin', 'security']);
+
+$visitorDetails = null;
+$scanError = '';
+$scanMessage = '';
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $rawPayload = trim($_POST['qr_payload'] ?? '');
+    $doCheckIn  = isset($_POST['do_checkin']);
+    $visitId = 0;
+
+    if (preg_match('/^\d+$/', $rawPayload)) {
+        $visitId = (int)$rawPayload;
+    } elseif (preg_match('/visit[_\s-]?id["\']?\s*[:=]\s*["\']?(\d+)/i', $rawPayload, $m)) {
+        $visitId = (int)$m[1];
+    }
+
+    if ($visitId <= 0) {
+        $scanError = "Could not detect a valid Visit ID from QR payload.";
+    } else {
+        if ($doCheckIn) {
+            $pdo->prepare("UPDATE visits SET status = 'checked_in', check_in_time = COALESCE(check_in_time, ?) WHERE visit_id = ? AND status IN ('pending', 'approved')")
+                ->execute([date('Y-m-d H:i:s'), $visitId]);
+            logAudit($pdo, (int)$_SESSION['user_id'], "QR check-in processed for Visit #$visitId");
+            $scanMessage = "Visit #$visitId checked in via QR scanner.";
+        }
+
+        $stmt = $pdo->prepare("
+            SELECT v.visit_id, v.purpose, v.status, v.check_in_time, v.check_out_time,
+                   vis.visitor_id, vis.name, vis.phone, vis.email, vis.organization, vis.is_blacklisted,
+                   COALESCE(u.name, v.custom_host_name, 'Unassigned') AS host_name
+            FROM visits v
+            JOIN visitors vis ON v.visitor_id = vis.visitor_id
+            LEFT JOIN users u ON v.host_id = u.user_id
+            WHERE v.visit_id = ?
+            LIMIT 1
+        ");
+        $stmt->execute([$visitId]);
+        $visitorDetails = $stmt->fetch();
+
+        if (!$visitorDetails) {
+            $scanError = "No visit record found for Visit #$visitId.";
+        }
+    }
+}
 
 renderPageStart('Live QR Scanner');
 ?>
+<div class="vms-bg-layer vms-bg-layer--light"></div>
 
-<script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
-<style>
-    .scanner-grid { display: grid; grid-template-columns: 1.1fr 0.9fr; gap: 1.5rem; align-items: start; }
-    @media (max-width: 820px) { .scanner-grid { grid-template-columns: 1fr; } }
-    #reader { width: 100%; border-radius: 10px; overflow: hidden; border: 2px solid var(--border); }
-    .scan-result-box { padding: 0.95rem 1rem; border-radius: 8px; margin-bottom: 1rem; font-weight: 600; display: none; font-size: 0.92rem; }
-    .res-success { background: var(--success-soft); color: #065f46; border: 1px solid #a7f3d0; }
-    .res-warning { background: var(--warning-soft); color: #92400e; border: 1px solid #fde68a; }
-    .res-error   { background: var(--danger-soft); color: #991b1b; border: 1px solid #fecaca; }
-</style>
+<div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(340px, 1fr)); gap:1.25rem;">
+  <div class="card" style="border-radius:14px; background:#0f172a; color:#f8fafc;">
+    <h2 style="font-size:1.15rem; margin:0 0 0.3rem; color:#ffffff;">Live QR Gate Scanner</h2>
+    <p style="color:#94a3b8; font-size:0.86rem; margin-bottom:1rem;">Scan a visitor QR pass or enter the Visit ID below to inspect full visitor details.</p>
 
-<div class="scanner-grid">
-    <!-- Left: Live Camera Feed -->
-    <div class="card">
-        <h2 style="font-size: 1.15rem; margin-bottom: 0.25rem;">Gate QR Code Scanner</h2>
-        <p style="color: var(--muted); font-size: 0.9rem; margin-bottom: 1.1rem;">
-            Hold a printed or mobile Visitor Pass QR code in front of the camera for instant Check-In / Check-Out.
-        </p>
+    <video id="qrPreview" style="width:100%; max-height:240px; border-radius:10px; background:#020617; border:2px solid #2563eb; margin-bottom:0.85rem;" autoplay playsinline muted></video>
 
-        <div id="reader"></div>
+    <form id="qrLookupForm" method="POST" action="">
+      <div class="form-group">
+        <label for="qr_payload" style="color:#e2e8f0;">QR Code Payload / Visit ID *</label>
+        <input type="text" id="qr_payload" name="qr_payload" placeholder="e.g., 104 or {&quot;visit_id&quot;:104}" required>
+      </div>
+      <div style="display:flex; gap:0.6rem; flex-wrap:wrap;">
+        <button type="submit" name="lookup_only" value="1" class="btn btn-sm">Inspect Visitor</button>
+        <button type="submit" name="do_checkin" value="1" class="btn btn-sm btn-dark">Inspect &amp; Check In</button>
+      </div>
+    </form>
+  </div>
 
-        <div style="margin-top: 1.25rem; border-top: 1px solid var(--border); padding-top: 1rem;">
-            <label for="manualId">Manual Pass ID Entry (No Camera Fallback)</label>
-            <form id="manualForm" style="display: flex; gap: 0.5rem;">
-                <input type="text" id="manualId" placeholder="Enter Visit ID (e.g., 1) or paste QR text" required>
-                <button type="submit" class="btn">Verify Pass</button>
-            </form>
-        </div>
-    </div>
+  <div class="card" style="border-radius:14px;">
+    <h3 style="font-size:1.08rem; margin:0 0 0.75rem;">Scanned Visitor Information</h3>
 
-    <!-- Right: Live Scan Status & Recent Gate Log -->
-    <div class="card">
-        <h3 style="font-size: 1.05rem; margin-bottom: 0.85rem;">Verification Status</h3>
-        <div id="resultBanner" class="scan-result-box"></div>
+    <?php if ($scanError): ?>
+      <div class="alert-error"><?= htmlspecialchars($scanError) ?></div>
+    <?php endif; ?>
+    <?php if ($scanMessage): ?>
+      <div class="alert-success"><?= htmlspecialchars($scanMessage) ?></div>
+    <?php endif; ?>
 
-        <div id="visitorDetails" style="font-size: 0.92rem; color: var(--muted); margin-bottom: 1.25rem;">
-            Waiting for QR code scan...
-        </div>
-
-        <h4 style="font-size: 0.9rem; margin-bottom: 0.6rem; border-top: 1px solid var(--border); padding-top: 0.9rem;">Session Scan History</h4>
-        <ul id="scanHistory" style="list-style: none; display: flex; flex-direction: column; gap: 0.45rem; font-size: 0.86rem;">
-            <li style="color: var(--muted);">No passes scanned in this session yet.</li>
-        </ul>
-    </div>
+    <?php if ($visitorDetails): ?>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.75rem; font-size:0.9rem;">
+        <div><strong>Visitor Name:</strong><br><?= htmlspecialchars($visitorDetails['name']) ?></div>
+        <div><strong>Visit ID:</strong><br>#<?= (int)$visitorDetails['visit_id'] ?></div>
+        <div><strong>Phone:</strong><br><?= htmlspecialchars($visitorDetails['phone']) ?></div>
+        <div><strong>Email:</strong><br><?= htmlspecialchars($visitorDetails['email'] ?: '—') ?></div>
+        <div><strong>Organization:</strong><br><?= htmlspecialchars($visitorDetails['organization'] ?: '—') ?></div>
+        <div><strong>Host:</strong><br><?= htmlspecialchars($visitorDetails['host_name']) ?></div>
+        <div><strong>Purpose:</strong><br><?= htmlspecialchars($visitorDetails['purpose']) ?></div>
+        <div><strong>Status:</strong><br><span class="status status-<?= htmlspecialchars($visitorDetails['status']) ?>"><?= htmlspecialchars($visitorDetails['status']) ?></span></div>
+        <div><strong>Check-In (IST):</strong><br><?= htmlspecialchars($visitorDetails['check_in_time'] ?: '—') ?></div>
+        <div><strong>Check-Out (IST):</strong><br><?= htmlspecialchars($visitorDetails['check_out_time'] ?: '—') ?></div>
+      </div>
+    <?php else: ?>
+      <p style="color:var(--muted); font-size:0.9rem;">Scan a QR code or submit a Visit ID to display complete visitor details here.</p>
+    <?php endif; ?>
+  </div>
 </div>
 
 <script>
-    let isProcessing = false;
-    const resultBanner = document.getElementById("resultBanner");
-    const visitorDetails = document.getElementById("visitorDetails");
-    const scanHistory = document.getElementById("scanHistory");
-    let firstScan = true;
+  (async function () {
+    const videoEl = document.getElementById("qrPreview");
+    const inputEl = document.getElementById("qr_payload");
+    const formEl = document.getElementById("qrLookupForm");
+    if (!videoEl || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
 
-    async function processQrPayload(qrText) {
-        if (isProcessing) return;
-        isProcessing = true;
-
-        try {
-            const response = await fetch("/api/scan_qr.php", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ qr_data: qrText })
-            });
-            const data = await response.json();
-
-            resultBanner.style.display = "block";
-            resultBanner.className = "scan-result-box " + (
-                data.status === "success" ? "res-success" :
-                data.status === "warning" ? "res-warning" : "res-error"
-            );
-            resultBanner.textContent = data.message;
-
-            if (data.status === "success" && data.visit) {
-                visitorDetails.innerHTML = `
-                    <div style="background: #f8fafc; padding: 0.9rem; border-radius: 8px; border: 1px solid var(--border); color: var(--text); line-height: 1.75;">
-                        <strong>Pass ID:</strong> #${data.visit.visit_id}<br>
-                        <strong>Visitor:</strong> ${data.visit.visitor_name}<br>
-                        <strong>Organization:</strong> ${data.visit.organization || "Individual"}<br>
-                        <strong>Host:</strong> ${data.visit.host_name}<br>
-                        <strong>Gate Action:</strong> <span class="badge-role" style="background: var(--primary-soft); color: var(--primary);">${data.action}</span>
-                    </div>
-                `;
-
-                if (firstScan) {
-                    scanHistory.innerHTML = "";
-                    firstScan = false;
-                }
-                const li = document.createElement("li");
-                li.style.cssText = "padding: 0.55rem 0.75rem; background: #f8fafc; border: 1px solid var(--border); border-radius: 6px;";
-                li.textContent = `[${new Date().toLocaleTimeString()}] #${data.visit.visit_id} ${data.visit.visitor_name} — ${data.action}`;
-                scanHistory.prepend(li);
-            }
-        } catch (err) {
-            resultBanner.style.display = "block";
-            resultBanner.className = "scan-result-box res-error";
-            resultBanner.textContent = "Network error while verifying QR code.";
-        }
-
-        setTimeout(() => { isProcessing = false; }, 3000);
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+      videoEl.srcObject = stream;
+      if ("BarcodeDetector" in window) {
+        const detector = new BarcodeDetector({ formats: ["qr_code"] });
+        setInterval(async () => {
+          if (videoEl.readyState < 2) return;
+          const codes = await detector.detect(videoEl);
+          if (codes && codes.length > 0 && codes[0].rawValue) {
+            inputEl.value = codes[0].rawValue;
+            formEl.submit();
+          }
+        }, 700);
+      }
+    } catch (e) {
+      // Camera permission denied or unavailable; manual Visit ID input remains ready
     }
-
-    const html5QrcodeScanner = new Html5QrcodeScanner(
-        "reader",
-        { fps: 10, qrbox: { width: 240, height: 240 } },
-        false
-    );
-    html5QrcodeScanner.render((decodedText) => {
-        processQrPayload(decodedText);
-    });
-
-    document.getElementById("manualForm").addEventListener("submit", (e) => {
-        e.preventDefault();
-        const val = document.getElementById("manualId").value.trim();
-        if (val) {
-            processQrPayload(val);
-            document.getElementById("manualId").value = "";
-        }
-    });
+  })();
 </script>
-
 <?php renderPageEnd(); ?>
