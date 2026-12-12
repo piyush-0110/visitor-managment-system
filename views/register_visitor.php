@@ -182,17 +182,10 @@ renderPageStart('Register Visitor');
     }
     .vms-phone-meta {
         display: flex;
-        justify-content: space-between;
+        justify-content: flex-start;
         align-items: center;
         margin-top: 0.35rem;
         font-size: 0.78rem;
-    }
-    .vms-digit-pill {
-        font-weight: 600;
-        padding: 0.1rem 0.5rem;
-        border-radius: 999px;
-        background: #eff6ff;
-        color: #1d4ed8;
     }
     .vms-custom-box {
         margin-top: 0.55rem;
@@ -258,7 +251,6 @@ renderPageStart('Register Visitor');
                 </div>
                 <div class="vms-phone-meta">
                     <small id="reg_phone_hint" style="color: var(--muted);">Requires strictly 10 digits for +91 (India)</small>
-                    <span id="reg_digit_counter" class="vms-digit-pill">0 / 10 digits</span>
                 </div>
             </div>
 
@@ -348,14 +340,12 @@ renderPageStart('Register Visitor');
     const regCountrySelect = document.getElementById("reg_country_code");
     const regPhoneInput    = document.getElementById("phone");
     const regPhoneHint     = document.getElementById("reg_phone_hint");
-    const regDigitCounter  = document.getElementById("reg_digit_counter");
     const visitorForm      = document.getElementById("visitorForm");
 
     function getCountryDigitRule() {
         const opt = regCountrySelect.options[regCountrySelect.selectedIndex];
         const code = regCountrySelect.value;
         const label = opt ? opt.textContent.trim() : code;
-        // Explicit fallback guard: +974 = 8 digits, +91 = 10 digits
         const rawAttr = opt ? opt.getAttribute("data-digits") : null;
         const parsed = rawAttr ? parseInt(rawAttr, 10) : NaN;
         const digits = Number.isFinite(parsed) && parsed > 0
@@ -382,10 +372,6 @@ renderPageStart('Register Visitor');
         }
 
         const isExact = (cleaned.length === rule.digits);
-        regDigitCounter.textContent = `${cleaned.length} / ${rule.digits} digits`;
-        regDigitCounter.style.background = isExact ? "#dcfce7" : "#eff6ff";
-        regDigitCounter.style.color = isExact ? "#15803d" : "#1d4ed8";
-
         if (showMismatchWarning && !isExact) {
             regPhoneHint.textContent = `${rule.label} requires strictly ${rule.digits} digits (currently ${cleaned.length}).`;
             regPhoneHint.style.color = "#b91c1c";
