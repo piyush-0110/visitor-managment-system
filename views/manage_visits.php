@@ -233,23 +233,27 @@ renderPageStart('Gate & Approvals');
 
                   <?php if ($v['status'] === 'pending'): ?>
                     <form method="POST" style="display:inline;">
+        <?= csrfInputField() ?>
                       <input type="hidden" name="visit_id" value="<?= (int)$v['visit_id'] ?>">
                       <input type="hidden" name="action" value="approve">
                       <button type="submit" class="btn btn-sm">Approve</button>
                     </form>
                     <form method="POST" style="display:inline;">
+        <?= csrfInputField() ?>
                       <input type="hidden" name="visit_id" value="<?= (int)$v['visit_id'] ?>">
                       <input type="hidden" name="action" value="reject">
                       <button type="submit" class="btn btn-sm btn-danger">Reject</button>
                     </form>
                   <?php elseif ($v['status'] === 'approved'): ?>
                     <form method="POST" style="display:inline;">
+        <?= csrfInputField() ?>
                       <input type="hidden" name="visit_id" value="<?= (int)$v['visit_id'] ?>">
                       <input type="hidden" name="action" value="checkin">
                       <button type="submit" class="btn btn-sm">Check In</button>
                     </form>
                   <?php elseif ($v['status'] === 'checked_in'): ?>
                     <form method="POST" style="display:inline;">
+        <?= csrfInputField() ?>
                       <input type="hidden" name="visit_id" value="<?= (int)$v['visit_id'] ?>">
                       <input type="hidden" name="action" value="checkout">
                       <button type="submit" class="btn btn-sm btn-dark">Check Out</button>
@@ -257,6 +261,7 @@ renderPageStart('Gate & Approvals');
                   <?php endif; ?>
 
                   <form method="POST" style="display:inline;" onsubmit="return confirm('Blacklist this visitor?');">
+        <?= csrfInputField() ?>
                     <input type="hidden" name="visit_id" value="<?= (int)$v['visit_id'] ?>">
                     <input type="hidden" name="visitor_id" value="<?= (int)$v['visitor_id'] ?>">
                     <input type="hidden" name="action" value="blacklist">

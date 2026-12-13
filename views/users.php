@@ -89,6 +89,7 @@ renderPageStart('Staff & Users');
   <h2 style="font-size:1.15rem; margin:0 0 0.25rem;">Add Staff / Faculty Account</h2>
   <p style="color:var(--muted); font-size:0.88rem; margin-bottom:1.1rem;">Create administrator, gate security, or host accounts.</p>
   <form method="POST" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:0.9rem; align-items:end;">
+        <?= csrfInputField() ?>
     <input type="hidden" name="create_user" value="1">
     <div>
       <label>Full Name *</label>
@@ -137,6 +138,7 @@ renderPageStart('Staff & Users');
             <td><span class="status status-approved"><?= htmlspecialchars($u['role']) ?></span></td>
             <td>
               <form method="POST" style="display:inline-flex; gap:0.4rem; align-items:center;">
+        <?= csrfInputField() ?>
                 <input type="hidden" name="update_role_user_id" value="<?= (int)$u['user_id'] ?>">
                 <select name="new_role" style="padding:0.35rem 0.5rem;">
                   <option value="host" <?= $u['role'] === 'host' ? 'selected' : '' ?>>host</option>

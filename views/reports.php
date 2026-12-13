@@ -157,6 +157,7 @@ renderPageStart('Organization & Report');
 <div class="card" style="border-radius:14px; margin-bottom:1.5rem;">
   <h3 style="font-size:1.08rem; margin:0 0 0.75rem;">Add Organization</h3>
   <form method="POST" style="display:flex; flex-wrap:wrap; gap:0.75rem; align-items:end;">
+        <?= csrfInputField() ?>
     <input type="hidden" name="add_org" value="1">
     <div style="flex:1 1 260px;">
       <label for="org_name">Organization Name *</label>

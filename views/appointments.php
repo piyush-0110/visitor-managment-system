@@ -108,6 +108,7 @@ renderPageStart('Appointments');
   <?php if ($message): ?><div class="alert-success"><?= htmlspecialchars($message) ?></div><?php endif; ?>
 
   <form method="POST" action="">
+        <?= csrfInputField() ?>
     <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(250px, 1fr)); gap:1rem;">
       <div class="form-group">
         <label for="appt_name">Visitor Name *</label>

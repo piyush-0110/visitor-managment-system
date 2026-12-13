@@ -99,6 +99,7 @@ renderPageStart('Security Blacklist');
   <?php if ($message): ?><div class="alert-success"><?= htmlspecialchars($message) ?></div><?php endif; ?>
 
   <form method="POST" class="bl-phone-grid" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:0.9rem; align-items:end;">
+        <?= csrfInputField() ?>
     <input type="hidden" name="add_blacklist" value="1">
     <div>
       <label for="bl_name">Visitor Name</label>
@@ -143,6 +144,7 @@ renderPageStart('Security Blacklist');
               <td><?= htmlspecialchars($e['created_at']) ?></td>
               <td>
                 <form method="POST" onsubmit="return confirm('Remove from blacklist?');">
+        <?= csrfInputField() ?>
                   <input type="hidden" name="remove_id" value="<?= (int)$e['blacklist_id'] ?>">
                   <button type="submit" class="btn btn-sm btn-dark">Remove</button>
                 </form>

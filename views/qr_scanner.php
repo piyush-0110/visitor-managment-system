@@ -60,6 +60,7 @@ renderPageStart('Live QR Scanner');
     <video id="qrPreview" style="width:100%; max-height:240px; border-radius:10px; background:#020617; border:2px solid #2563eb; margin-bottom:0.85rem;" autoplay playsinline muted></video>
 
     <form id="qrLookupForm" method="POST" action="">
+        <?= csrfInputField() ?>
       <div class="form-group">
         <label for="qr_payload" style="color:#e2e8f0;">QR Code Payload / Visit ID *</label>
         <input type="text" id="qr_payload" name="qr_payload" placeholder="e.g., 104 or {&quot;visit_id&quot;:104}" required>

@@ -117,6 +117,7 @@ renderPageStart('Register Visitor');
   <?php if ($message): ?><div class="alert-success"><?= htmlspecialchars($message) ?></div><?php endif; ?>
 
   <form id="visitorForm" method="POST" action="">
+        <?= csrfInputField() ?>
     <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:1rem;">
       <div class="form-group">
         <label for="name">Full Name *</label>
