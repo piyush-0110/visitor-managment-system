@@ -1,7 +1,7 @@
 <?php
-session_start();
 date_default_timezone_set('Asia/Kolkata');
 require_once __DIR__ . '/config/db.php';
+require_once __DIR__ . '/includes/auth.php';
 
 if (!empty($_SESSION['user_id'])) {
     header('Location: /views/dashboard.php');
@@ -12,8 +12,14 @@ $error = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $email = trim($_POST['email'] ?? '');
     $password = $_POST['password'] ?? '';
+    $csrfToken = $_POST['csrf_token'] ?? null;
 
-    if ($email === '' || $password === '') {
+    if (!verifyCsrfToken($csrfToken)) {
+        $error = 'Invalid form token. Please refresh the page and try again.';
+    } elseif (!enforceRateLimit('login', 5, 60)) {
+        http_response_code(429);
+        $error = 'Too many login attempts. Please wait 1 minute and try again.';
+    } elseif ($email === '' || $password === '') {
         $error = 'Please enter both email address and password.';
     } else {
         $stmt = $pdo->prepare("SELECT user_id, name, email, password_hash, role FROM users WHERE email = ? LIMIT 1");
@@ -21,13 +27,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $user = $stmt->fetch();
 
         if ($user && password_verify($password, $user['password_hash'])) {
+            session_regenerate_id(true);
             $_SESSION['user_id'] = (int)$user['user_id'];
             $_SESSION['name']    = $user['name'];
             $_SESSION['email']   = $user['email'];
             $_SESSION['role']    = $user['role'];
 
-            $log = $pdo->prepare("INSERT INTO audit_logs (user_id, action) VALUES (?, ?)");
-            $log->execute([(int)$user['user_id'], "Logged in to VMS ({$user['role']})"]);
+            logAudit($pdo, (int)$user['user_id'], "Logged in to VMS ({$user['role']})");
 
             header('Location: /views/dashboard.php');
             exit;
@@ -168,10 +174,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       <p style="margin:0 0 20px; font-size:14px; color:#64748b;">Sign in with your administrator, security, or host account.</p>
 
       <?php if ($error): ?>
-        <div class="alert-error"><?= htmlspecialchars($error) ?></div>
+        <div class="alert-error"><?= htmlspecialchars($error, ENT_QUOTES, 'UTF-8') ?></div>
       <?php endif; ?>
 
       <form method="POST" action="">
+        <?= csrfInputField() ?>
         <div class="form-group">
           <label for="email">Email Address</label>
           <input type="email" id="email" name="email" placeholder="name@organization.com" required>
